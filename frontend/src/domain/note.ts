@@ -4,8 +4,9 @@ export const MODULE = 'note'
 export const ENTITY = '随手笔记'
 export const NAME = '随手笔记'
 export const OPERATION_TERM = "保存笔记"
-export const FIELDS = ["记录地点", "观察主题", "记录人员", "登记编号", "负责人", "生效版本", "附注"]
-export const REQUIRED_FIELDS = ["记录地点", "观察主题", "记录人员"]
+// 复核补记借用手记模块：记录编号保存原观察编号，复核编号保留来源。
+export const FIELDS = ["记录编号", "原观察编号", "复核编号", "到访编号", "补记说明", "记录人员", "登记编号", "负责人", "生效版本", "附注"]
+export const REQUIRED_FIELDS = ["记录编号", "原观察编号", "复核编号"]
 export const STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
 export const ACTION_RULES: Record<string, string> = {"保存笔记": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
 

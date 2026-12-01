@@ -4,9 +4,9 @@ export const MODULE = 'review'
 export const ENTITY = '日志复核'
 export const NAME = '日志复核'
 export const OPERATION_TERM = "完成复核"
-export const FIELDS = ["记录编号", "复核人员", "修订说明", "登记编号", "负责人", "生效版本", "附注"]
+export const FIELDS = ["记录编号", "复核人员", "修订说明", "复核编号", "配对到访编号", "配对到访快照", "候选快照", "配对状态", "失效原因", "登记编号", "负责人", "生效版本", "附注"]
 export const REQUIRED_FIELDS = ["记录编号", "复核人员", "修订说明"]
-export const STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
+export const STATUS_ORDER = ["草稿", "待确认", "已确认", "配对失效", "已撤回"]
 export const ACTION_RULES: Record<string, string> = {"完成复核": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
 
 export function validate(values: Record<string, string>): string[] {

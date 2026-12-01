@@ -13,6 +13,12 @@
         autocomplete="off"
         placeholder="例如：南坡二号样点" /></label
     ><label
+      >记录人<input
+        id="recorder"
+        maxlength="40"
+        autocomplete="off"
+        placeholder="填写作人员姓名，便于复核时核对" /></label
+    ><label
       >观察笔记<textarea id="note" required maxlength="3000"></textarea>
     </label>
     <div class="controls">
@@ -27,6 +33,7 @@
     <h2>本机日志</h2>
     <button id="export" class="secondary">导出日志</button>
   </div>
+  <p><small>带编号的记录可在工作台「待复核」视图里提交原观察编号；同一浏览器可直接带入本机观察。</small></p>
   <div id="items"></div>
 </section>
 </main><script type="module" src="./main.js"></script></body></html>

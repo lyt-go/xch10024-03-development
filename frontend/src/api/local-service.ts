@@ -1,10 +1,13 @@
 import { MODULE_BY_KEY } from '@/data/modules'
-import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
+import { allRows, listRows, refreshStore, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
 
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
+
+// 只有这些「往回走」动作会把到访/复核从可用候选里排除；拒绝、驳回仍可作为现场到访的佐证。
+const REVOKED_STATUSES = ['已撤回', '撤销', '作废', '已作废', '已删除', '已关闭']
 
 export function moduleMeta(key: string): ModuleMeta {
   const meta = MODULE_BY_KEY.get(key)
@@ -25,6 +28,8 @@ export function filterRows(rows: EntryRow[], filters: Record<string, string>): E
 }
 
 export function listEntries(key: string, filters: Record<string, string> = {}): PageResult {
+  // 多窗口共用同一份 localStorage：先同步，避免读到另一窗口撤回前的旧记录。
+  refreshStore()
   const matched = filterRows(listRows(key), filters)
   return { items: matched, total: matched.length, page: 1, size: matched.length }
 }
@@ -35,6 +40,7 @@ export function createEntry(key: string, values: Record<string, string>): Action
   if (missing.length) {
     return { ok: false, message: `缺少必填字段：${missing.join('、')}` }
   }
+  refreshStore()
   const rows = listRows(key)
   const id = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1
   const entry: EntryRow = {
@@ -54,6 +60,7 @@ export function runAction(key: string, id: number, action: string): ActionResult
   if (!target) {
     return { ok: false, message: `${meta.entity}没有登记「${action}」这个动作` }
   }
+  refreshStore()
   const rows = listRows(key)
   const index = rows.findIndex((row) => Number(row.id) === id)
   if (index < 0) {
@@ -72,6 +79,13 @@ export function runAction(key: string, id: number, action: string): ActionResult
     status: target,
     pending: target !== lastStatus && target !== '已确认',
     abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)),
+    // 用于区分「还等分配」和「曾有配对后失效」：记录当时的到访/复核状态流转。
+    '最后动作': action,
+    '最后动作时刻': new Date().toISOString(),
+    '原状态': String(rows[index].status),
+  }
+  if (NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)) && REVOKED_STATUSES.includes(target)) {
+    updated['失效时刻'] = new Date().toISOString()
   }
   const next = [...rows]
   next[index] = updated
@@ -95,6 +109,7 @@ export function exportEntries(
   filters: Record<string, string> = {},
 ): { filename: string; content: string } {
   const meta = moduleMeta(key)
+  refreshStore()
   const header = ['id', ...meta.fields, 'status']
   const lines = [header.map(csvCell).join(',')]
   for (const row of filterRows(listRows(key), filters)) {
@@ -117,6 +132,7 @@ export function downloadEntries(key: string, filters: Record<string, string> = {
 }
 
 export function loadOverview(): OverviewResult {
+  refreshStore()
   const rows = allRows()
   const modules = [...MODULE_BY_KEY.values()].map((meta) => {
     const entries = rows[meta.key] ?? []

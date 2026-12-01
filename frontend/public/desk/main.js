@@ -6,6 +6,8 @@ const database = new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);
 });
+// 同一浏览器里的工作台从这一项读取本机观察；跨设备仍用 JSON 导出再带入。
+const mirrorKey = "field-notebook-desk:observations";
 async function records() {
   const db = await database;
   return new Promise((resolve, reject) => {
@@ -19,6 +21,13 @@ async function records() {
       );
     request.onerror = () => reject(request.error);
   });
+}
+function mirror(rows) {
+  try {
+    localStorage.setItem(mirrorKey, JSON.stringify(rows));
+  } catch {
+    // 镜像是「带入工作台」的便利渠道，写不进去不影响本机 IndexedDB 存档。
+  }
 }
 async function store(row) {
   const db = await database;
@@ -38,6 +47,7 @@ try {
 }
 $("site").value = draft.site || "";
 $("note").value = draft.note || "";
+$("recorder").value = draft.recorder || "";
 function coordinates(point) {
   return point
     ? `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}（±${Math.round(point.accuracy)} 米）`
@@ -47,6 +57,7 @@ $("location").textContent = coordinates(draft.point);
 function saveDraft() {
   draft.site = $("site").value;
   draft.note = $("note").value;
+  draft.recorder = $("recorder").value;
   try {
     localStorage.setItem(draftKey, JSON.stringify(draft));
   } catch {
@@ -76,16 +87,36 @@ action($("locate"), "click", async () => {
   notify("定位已加入草稿");
 });
 async function refresh() {
+  const rows = await records();
+  mirror(rows);
   list(
-    await records(),
+    rows,
     (el, row) => {
       const title = document.createElement("strong"),
         text = document.createElement("p"),
-        meta = document.createElement("small");
-      title.textContent = row.site;
+        meta = document.createElement("small"),
+        actions = document.createElement("div");
+      title.textContent = `${row.site} · ${row.observationNo || row.id}`;
       text.textContent = row.note;
-      meta.textContent = `${new Date(row.created).toLocaleString()} · ${coordinates(row.point)}`;
-      el.append(title, text, meta);
+      meta.textContent = `${new Date(row.created).toLocaleString()} · ${coordinates(row.point)} · ${
+        row.recorder || "未署名"
+      }`;
+      actions.className = "controls";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "secondary";
+      copy.textContent = "复制编号";
+      copy.addEventListener("click", async () => {
+        const number = row.observationNo || row.id;
+        try {
+          await navigator.clipboard.writeText(number);
+          notify(`观察编号 ${number} 已复制，可在工作台待复核视图提交`);
+        } catch {
+          notify(`观察编号：${number}`, false);
+        }
+      });
+      actions.append(copy);
+      el.append(title, text, meta, actions);
     },
     "本机尚无观察记录。",
   );
@@ -94,7 +125,22 @@ action($("form"), "submit", async () => {
   saveDraft();
   if (!draft.site.trim() || !draft.note.trim())
     throw new Error("请填写点位和笔记");
-  await store({ ...draft, created: new Date().toISOString() });
+  const recorder = $("recorder").value.trim() || "未署名";
+  const created = new Date();
+  const pad = (part) => String(part).padStart(2, "0");
+  const observationNo = `OBS-${pad(created.getMonth() + 1)}${pad(
+    created.getDate(),
+  )}-${pad(created.getHours())}${pad(created.getMinutes())}-${Math.floor(
+    Math.random() * 90 + 10,
+  )}`;
+  await store({
+    ...draft,
+    site: draft.site.trim(),
+    note: draft.note.trim(),
+    recorder,
+    observationNo,
+    created: created.toISOString(),
+  });
   draft = { id: crypto.randomUUID(), point: null };
   $("form").reset();
   $("location").textContent = coordinates(null);
